@@ -133,6 +133,34 @@ func (m *Module) LockOnlyProviders() []ProviderLock {
 	return locks
 }
 
+// LockOnlyProviders lists the provider selections of a root module that
+// neither the root nor a local module it calls declares. A child module that
+// declares the provider already covers it, so the root is not the place to add
+// it, and the note would be misleading.
+func (inv *Inventory) LockOnlyProviders(root *Module) []ProviderLock {
+	locks := root.LockOnlyProviders()
+	if len(locks) == 0 {
+		return nil
+	}
+	declared := make(map[string]bool)
+	for _, mod := range inv.LocalDescendants(root.Dir) {
+		for _, req := range mod.Requirements {
+			declared[req.Address.String()] = true
+		}
+	}
+	if len(declared) == 0 {
+		return locks
+	}
+	out := make([]ProviderLock, 0, len(locks))
+	for _, lock := range locks {
+		if declared[lock.Address.String()] {
+			continue
+		}
+		out = append(out, lock)
+	}
+	return out
+}
+
 // Inventory is the result of scanning a repository.
 type Inventory struct {
 	Root    string    `json:"root"`

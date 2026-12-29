@@ -180,7 +180,7 @@ Queries the provider registries to reconcile current versions against available 
 | `providers[].blocked_by_dependency` | `boolean` | `true` if a dependency's constraint forbids the newest version | Required |
 | `providers[].error` | `string` | Registry lookup error message if lookup failed | Optional (`omitempty`) |
 | `providers[].note` | `string` | How to manage a provider found only in a lock file | Optional (`omitempty`) |
-| `upgrades_available` | `integer` | Count of requirements where an upgrade within `--level` is available | Required |
+| `upgrades_available` | `integer` | Count of requirements where an upgrade within `--level` is available. Providers found only in a lock file are not counted | Required |
 | `diagnostics` | `array` | Non-fatal scan diagnostics, or `null` when none | Required / Nullable |
 
 ---

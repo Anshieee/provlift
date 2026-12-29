@@ -99,7 +99,7 @@ This command is entirely offline; it never contacts a registry.`,
 							fileWithinModule(mod.RelDir, req.ConstraintPos.File), req.ConstraintPos.Line),
 					})
 				}
-				for _, lock := range mod.LockOnlyProviders() {
+				for _, lock := range ws.inv.LockOnlyProviders(mod) {
 					ignored := ws.cfg.IsIgnored(lock.Address)
 					if !selectorsMatch(lock.Address, selectors) || (ignored && !showHidden) {
 						continue

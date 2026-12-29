@@ -308,7 +308,7 @@ func selectedLockOnlyProviders(ws *workspace, selectors, modules []string) []loc
 		if !moduleMatches(mod.RelDir, modules) {
 			continue
 		}
-		for _, lock := range mod.LockOnlyProviders() {
+		for _, lock := range ws.inv.LockOnlyProviders(mod) {
 			if selectorsMatch(lock.Address, selectors) && !ws.cfg.IsIgnored(lock.Address) {
 				out = append(out, lockOnlyProvider{module: mod, lock: lock})
 			}

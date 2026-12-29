@@ -37,7 +37,8 @@ for shell autocompletion (see [Shell completion](../installation/README.md#37-sh
 Fully offline. Shows every `required_providers` entry, the module it lives in,
 whether that module is a root or a child, and the exact file and line.
 Providers found only in a root module's lock file also appear, with
-`(lock only)` in the `DECLARED AT` column.
+`(lock only)` in the `DECLARED AT` column. A provider that a local module under
+the root declares is not listed this way: that module's own entry covers it.
 
 ```
 MODULE           KIND   NAME    SOURCE               CONSTRAINT     LOCKED   DECLARED AT
@@ -111,7 +112,9 @@ provlift list --json
 Compares the current version against the registry and classifies the gap.
 This includes providers found only in a root's lock file. Their current
 version comes from that file, and the report explains how to add the
-provider to `required_providers` so `upgrade` can manage it.
+provider to `required_providers` so `upgrade` can manage it. They are not
+counted in the summary line or by `--exit-code`, because `upgrade` cannot
+change them and a CI gate would fail with nothing to fix.
 
 ```
 MODULE  SOURCE               CONSTRAINT     CURRENT  PATCH  MINOR    LATEST  UPGRADE  BLOCKED

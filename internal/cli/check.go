@@ -37,6 +37,7 @@ func collectStatuses(ws *workspace, vs versionSet, selectors, modules []string, 
 		req := model.ProviderRequirement{Address: lock.Address, Source: lock.Source}
 		st := buildStatus(ws, deps, vs, provider.module, req, includePrerelease)
 		st.Note = lockOnlyProviderNote
+		st.LockOnly = true
 		out = append(out, st)
 	}
 	return out
@@ -256,12 +257,20 @@ Read-only: this command never modifies files.`,
 			vs := fetchVersions(cmd.Context(), ws.reg, eligibleProviders(ws, selectors, modules, locked), ws.cfg.Platforms)
 			statuses := collectStatuses(ws, vs, selectors, modules, locked, g.includePrerelease)
 
+			// Lock-only providers are shown with the upgrade the registry
+			// offers, but `upgrade` cannot act on them, so counting them would
+			// fail a CI gate with nothing to fix.
 			upgradable := 0
+			counted := 0
 			lookupFailures := 0
 			for _, st := range statuses {
 				if st.Error != "" {
 					lookupFailures++
 				}
+				if st.LockOnly {
+					continue
+				}
+				counted++
 				if st.Available != upgrade.LevelNone && maxLevel.Allows(st.Available) {
 					upgradable++
 				}
@@ -352,8 +361,10 @@ Read-only: this command never modifies files.`,
 						pluralModules(len(st.ExternalSources)))
 				}
 
-				fmt.Fprintf(g.stdout(), "\n%d of %d provider requirement(s) have an upgrade available.\n",
-					upgradable, len(statuses))
+				if counted > 0 {
+					fmt.Fprintf(g.stdout(), "\n%d of %d provider requirement(s) have an upgrade available.\n",
+						upgradable, counted)
+				}
 				printDiagnostics(g, ws)
 			}
 

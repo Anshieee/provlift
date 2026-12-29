@@ -70,8 +70,10 @@ func TestCheckReportsLockOnlyProviderUpgrade(t *testing.T) {
 	if err := json.Unmarshal(h.stdout.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Providers) != 1 || result.Upgrades != 1 {
-		t.Fatalf("expected one provider and one available upgrade: %s", h.stdout)
+	// The row and its upgrade are shown, but nothing `upgrade` can do would
+	// change them, so they are not counted.
+	if len(result.Providers) != 1 || result.Upgrades != 0 {
+		t.Fatalf("expected one provider and no counted upgrade: %s", h.stdout)
 	}
 	p := result.Providers[0]
 	if p.Source != "registry.terraform.io/hashicorp/random" || p.Current != "3.5.0" || p.CurrentSource != "lock" ||
@@ -88,6 +90,73 @@ func TestCheckReportsLockOnlyProviderUpgrade(t *testing.T) {
 		if !strings.Contains(h.stdout.String(), text) {
 			t.Errorf("check missing %q: %s", text, h.stdout)
 		}
+	}
+}
+
+func TestCheckExitCodeIgnoresLockOnlyProvider(t *testing.T) {
+	h := newHarness(t, map[string]string{".terraform.lock.hcl": fixtureLock + lockOnlyFixture})
+	h.fake.versions = map[string][]string{"hashicorp/random": {"3.5.0", "3.6.0"}}
+
+	if err := h.run(t, newCheckCommand(h.opts), "--provider", "random", "--exit-code"); err != nil {
+		t.Fatalf("a lock-only upgrade must not fail the gate: %v", err)
+	}
+}
+
+func TestCheckDoesNotReportLockOnlyProviderDeclaredByChildModule(t *testing.T) {
+	h := newHarness(t, map[string]string{
+		"main.tf": `terraform {
+  required_providers {
+    github = {
+      source  = "integrations/github"
+      version = "~> 6.0"
+    }
+  }
+}
+
+module "child" {
+  source = "./modules/child"
+}
+`,
+		"modules/child/main.tf": `terraform {
+  required_providers {
+    random = {
+      source  = "hashicorp/random"
+      version = "3.5.0"
+    }
+  }
+}
+`,
+		".terraform.lock.hcl": fixtureLock + lockOnlyFixture,
+	})
+	h.fake.versions = map[string][]string{"hashicorp/random": {"3.5.0", "3.6.0"}}
+	h.opts.jsonOut = true
+
+	if err := h.run(t, newCheckCommand(h.opts), "--provider", "random"); err != nil {
+		t.Fatal(err)
+	}
+
+	var result struct {
+		Providers []struct {
+			Module string `json:"module"`
+			Source string `json:"source"`
+			Note   string `json:"note"`
+		} `json:"providers"`
+		Upgrades int `json:"upgrades_available"`
+	}
+	if err := json.Unmarshal(h.stdout.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	// The child declares the provider, so the root has no lock-only entry to
+	// report and only the child's requirement is left.
+	if len(result.Providers) != 1 {
+		t.Fatalf("expected only the child's requirement: %s", h.stdout)
+	}
+	p := result.Providers[0]
+	if p.Module != "modules/child" || p.Source != "registry.terraform.io/hashicorp/random" || p.Note != "" {
+		t.Fatalf("unexpected provider status: %+v", p)
+	}
+	if result.Upgrades != 1 {
+		t.Fatalf("the child's own upgrade should still count: %s", h.stdout)
 	}
 }
 
